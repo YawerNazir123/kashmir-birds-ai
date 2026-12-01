@@ -5,7 +5,8 @@ gallery and every bird detail page), the About and Contact pages
 and the crawler files (/sitemap.xml, /robots.txt) are public, so
 search engines can index the 745 bird pages and a first-time
 visitor can see what the site offers before signing up. The AI
-Identify tool and account pages still require a signed-in user;
+Identify tool is public too, so anyone can try it without an
+account. Account pages still require a signed-in user;
 unauthenticated visitors are redirected to /login/?next=<path>.
 
 Unknown paths are NOT login-gated: they fall through so Django
@@ -19,7 +20,7 @@ from django.shortcuts import redirect
 from django.urls import Resolver404, resolve
 
 
-EXEMPT_EXACT_PATHS = ('/', '/admin', '/sitemap.xml', '/robots.txt')
+EXEMPT_EXACT_PATHS = ('/', '/admin', '/sitemap.xml', '/robots.txt', '/identify/')
 EXEMPT_PREFIXES = (
     '/login/',
     '/logout/',
@@ -35,7 +36,7 @@ EXEMPT_PREFIXES = (
     '/gallery/',
     '/bird/',
     # Public pages: anyone can read what the site offers before
-    # signing up. (The Identify tool itself stays behind login.)
+    # signing up. The AI Identify tool is public too.
     '/about/',
     '/contact/',
 )
