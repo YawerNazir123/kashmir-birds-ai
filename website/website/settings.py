@@ -16,6 +16,8 @@ from pathlib import Path
 
 import dj_database_url
 
+from django.core.exceptions import ImproperlyConfigured
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -34,6 +36,15 @@ SECRET_KEY = os.environ.get(
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.environ.get('DEBUG', 'False') == 'True'
+
+# Fail loudly instead of running production with the public dev
+# placeholder: Render generates SECRET_KEY (generateValue: true
+# in render.yaml), so a missing value in production means the
+# deploy is misconfigured, not that the placeholder is OK.
+if not DEBUG and SECRET_KEY == 'django-insecure-dev-only-change-me':
+    raise ImproperlyConfigured(
+        'SECRET_KEY must be set in the environment in production.'
+    )
 
 ALLOWED_HOSTS = [
     host.strip()
@@ -75,6 +86,14 @@ SECURE_HSTS_PRELOAD = True
 SECURE_CONTENT_TYPE_NOSNIFF = True
 CSRF_COOKIE_SECURE = True
 SESSION_COOKIE_SECURE = True
+SESSION_COOKIE_HTTPONLY = True  # explicit: Django's default.
+CSRF_COOKIE_HTTPONLY = True  # no site JavaScript reads this cookie.
+SESSION_COOKIE_SAMESITE = 'Lax'  # explicit: Django's default.
+# Send only the origin (not the full URL) as the referrer to
+# other sites, so bird-page URLs never leak in Referer headers.
+SECURE_REFERRER_POLICY = 'strict-origin-when-cross-origin'
+# Keep this site's browsing context isolated from other origins.
+SECURE_CROSS_ORIGIN_OPENER_POLICY = 'same-origin'
 
 
 # Application definition
@@ -94,7 +113,11 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
-    # Extra security headers (Permissions-Policy, CSP Report-Only).
+    # 403 for known AI-training crawlers (see birds/middleware.py).
+    # Runs before anything that could do work: a blocked bot
+    # never reaches a view, the database or the ONNX model.
+    'birds.middleware.BlockAiScrapersMiddleware',
+    # Extra security headers (Permissions-Policy, enforced CSP).
     'birds.middleware.SecurityHeadersMiddleware',
     # WhiteNoise serves collected static files in production.
     'whitenoise.middleware.WhiteNoiseMiddleware',
@@ -207,6 +230,22 @@ STORAGES = {
 
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
+
+# In-process cache (the default backend, made explicit). The
+# site runs a single gunicorn worker on the Render free tier,
+# so one process-local cache is enough -- and it is what the
+# /identify/ and /login/ rate limits in birds/ratelimit.py
+# count against. If the worker count ever grows above one,
+# switch this to a shared cache (e.g. Redis) or the per-IP
+# limits stop being shared across workers.
+CACHES = {
+    'default': {
+        'BACKEND': (
+            'django.core.cache.backends.locmem.LocMemCache'
+        ),
+        'LOCATION': 'birds-rate-limit-cache',
+    }
+}
 
 
 # ---------------------------------------------------------------------------

@@ -11,6 +11,8 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.shortcuts import redirect, render
 
+from .ratelimit import rate_limit_post
+
 REMEMBER_ME_AGE = 2592000  # 30 days, in seconds (was one year)
 
 
@@ -48,6 +50,13 @@ def _finish_login(request, user, next_url):
 # Email / password
 # ---------------------------------------------------------------------------
 
+# 10 POSTs per 5 minutes per IP, on top of django-axes (5 failed
+# sign-ins = 1 hour lockout). Axes only watches authenticate()
+# calls, so it never throttles sign-UP spam; this decorator
+# counts every login POST, sign-in and sign-up alike, and also
+# slows credential-stuffing that stays under the axes limit by
+# spreading attempts across accounts.
+@rate_limit_post(limit=10, period_seconds=300, scope='login')
 def login_page(request):
     """Render the login page, or handle a sign-in / create-account POST."""
     context = _base_context(request)

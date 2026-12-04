@@ -33,9 +33,10 @@ https://kashmir-birds-ai.onrender.com).
   from one IP lock it out for 1 hour, on both `/login/` and
   `/admin/`.
 - **Public pages:** landing, birds database, gallery, every bird
-  detail page, About, Contact, `/sitemap.xml` and `/robots.txt`.
-  AI Identify and account pages need a signed-in user. Unknown
-  paths return a real 404.
+  detail page, About, Contact, `/identify/`, `/sitemap.xml` and
+  `/robots.txt`. `/identify/` has been public since commit
+  c534d78 -- no sign-in needed to try it. Account pages need a
+  signed-in user. Unknown paths return a real 404.
 
 ## How to deploy (dashboard steps)
 
@@ -82,8 +83,8 @@ object storage) — not to shrink the site itself.
 ## Files used for deployment
 
 - `render.yaml` — Render Blueprint (free web service).
-- `website/requirements.txt` — Django 6.0.5 (the version the
-  project was generated with), Gunicorn, WhiteNoise, Pillow,
+- `website/requirements.txt` — Django 6.0.8 (security bump from
+  6.0.5, 2026-12-04), Gunicorn, WhiteNoise, Pillow,
   `dj-database-url`, `psycopg[binary]`, django-axes, django-ipware.
 - `website/website/settings.py` — `SECRET_KEY`/`DEBUG`/
   `ALLOWED_HOSTS` from environment, WhiteNoise for static files,
@@ -100,9 +101,14 @@ object storage) — not to shrink the site itself.
 - The old committed `SECRET_KEY` is public in git history; rotating
   it here only protects the new deployment. The key in history
   cannot be un-published without rewriting history.
-- Content-Security-Policy is Report-Only, not enforcing: the login
-  and identify pages use inline scripts and styles, which an
-  enforcing policy would break. See `birds/middleware.py`.
+- Content-Security-Policy is ENFORCED (2026-12-04): the login and
+  identify pages' inline scripts/styles were moved to static
+  files and the result-card stagger delay became CSS classes,
+  so no page needs 'unsafe-inline'. See `birds/middleware.py`.
+  Verify live after deploy: load /, /identify/ and /login/ and
+  confirm the hero image, the identify drag-and-drop preview
+  and the login tab switching all still work, and that the
+  browser console shows no CSP violations.
 - 45 of the 745 birds have no photo yet, and some photos are
   uncompressed originals of several MB. See the audit notes in the
   project workspace for the remaining data work.

@@ -30,6 +30,30 @@ in a BACKGROUND thread with resume: the request returns immediately
 (the page says the model is downloading), the thread keeps
 downloading, a partial file survives worker restarts, and the next
 attempt resumes from where it stopped via HTTP Range.
+
+Bird-vs-not-bird gate and unknown-species handling (see `classify`):
+the 707-way model always returns a top match, even for a photo with
+no bird in it, so its own logits are used as the gate signal before
+any species name is shown. Two cheap signals from the same single
+forward pass (no extra model, no second run): the top-1 softmax
+probability (MSP) and the top-1 minus top-2 margin. Energy and the
+max logit were measured and do NOT separate birds from non-birds on
+this model, so they are not used. The ONNX graph exposes only the
+`logits` output, so no feature-space (prototype distance) signal is
+available without a model change -- deliberately not done here.
+Thresholds were calibrated 2026-12-04 on 50 held-out photos (20
+in-database birds, 10 out-of-database birds, 20 non-birds; see
+CALIBRATION.md in the workstream notes). On that set the gate keeps
+14/20 in-database birds as confident (11 top-1 correct, all 14 with
+the truth in the top 5), flags 4 as low-confidence and 2 as not-a-bird
+(both top-1 wrong anyway); it rejects 16/20 non-bird photos outright
+and 4 more as low-confidence (0 presented confidently, down from
+20/20 before the gate), and rejects 8/10 out-of-database birds
+outright. One out-of-database bird still passes confidently -- a
+Great Spotted Woodpecker matched its congener the Himalayan
+Woodpecker at 66% -- which no MSP/margin threshold can fix without
+also rejecting most real birds; that is an honest limit of a
+logits-only gate, not a tuning problem.
 """
 
 import hashlib
@@ -76,6 +100,26 @@ MODEL_DATA_URL = os.environ.get(
 _MIN_DATA_BYTES = 100_000_000  # weights file is ~200 MB
 # Wait this long after a failed download before starting a new attempt.
 _RETRY_SECONDS = 60
+
+# Bird-vs-not-bird gate thresholds, calibrated 2026-12-04 (see module
+# docstring and CALIBRATION.md). All three are applied to the SAME
+# single forward pass that produces the species ranking -- the gate
+# costs no extra inference and no extra model.
+#
+#   MSP_NOT_BIRD: below this top-1 probability the photo is treated
+#       as not a bird at all (16/20 non-bird and 8/10 out-of-database
+#       birds fall below it; only 2/20 in-database birds do, and both
+#       were top-1 wrong anyway).
+#   MSP_LOW_CONFIDENCE / MARGIN_LOW_CONFIDENCE: a photo that passes
+#       the bird gate but scores below either of these is shown as
+#       low-confidence -- ranked possibilities with percentages, never
+#       a single confident species name. (On the calibration set this
+#       tier catches the remaining 4/20 non-bird photos, including the
+#       blue-thumbprints photo that previously returned "Long-eared
+#       Owl" as a confident top match, and 1/10 out-of-database birds.)
+MSP_NOT_BIRD = 0.30
+MSP_LOW_CONFIDENCE = 0.50
+MARGIN_LOW_CONFIDENCE = 0.35
 
 # Must match the eval transform used in training (train_v2.py).
 IMG_SIZE = 224
@@ -299,17 +343,82 @@ def _preprocess(image):
     return arr.transpose(2, 0, 1)[None, :, :, :].astype(np.float32)
 
 
+def _run_logits(image):
+    """Raw 707-way logits for a PIL image (already RGB)."""
+    session, _classes = _load()
+    x = _preprocess(image.convert("RGB"))
+    return session.run(None, {"image": x})[0][0].astype(np.float64)
+
+
+def _softmax(logits):
+    probs = np.exp(logits - logits.max())
+    probs /= probs.sum()
+    return probs
+
+
 def predict(image, top_k=5):
     """Top-k predicted species for a PIL image.
 
     Returns a list of (scientific_name, confidence) with confidence
     in [0, 1], best first. Scientific names use underscores, exactly
     as in classes.json (e.g. "Passer_domesticus").
+
+    NOTE: this returns a ranking unconditionally -- it does NOT apply
+    the bird-vs-not-bird gate. Callers that show results to users
+    must use `classify` instead.
     """
-    session, classes = _load()
-    x = _preprocess(image.convert("RGB"))
-    logits = session.run(None, {"image": x})[0][0].astype(np.float64)
-    probs = np.exp(logits - logits.max())
-    probs /= probs.sum()
+    _, classes = _load()
+    probs = _softmax(_run_logits(image))
     idx = probs.argsort()[::-1][:top_k]
     return [(classes[i], float(probs[i])) for i in idx]
+
+
+def classify(image, top_k=5):
+    """Gated identification for a PIL image.
+
+    Runs the model once and returns a dict:
+      verdict: "confident" | "low_confidence" | "not_a_bird"
+      results: top-k [(scientific_name, confidence)] -- empty when
+          verdict is "not_a_bird", so no species is ever named for a
+          photo the gate rejects.
+      top1_prob: top-1 softmax probability (0..1).
+      margin: top-1 minus top-2 probability (0..1).
+      top1_name: top-1 scientific name, or None when not_a_bird.
+
+    "not_a_bird" (top1_prob < MSP_NOT_BIRD): the photo does not look
+    like a bird photo to the model. The caller must say so plainly
+    and name no species.
+    "low_confidence" (top1_prob < MSP_LOW_CONFIDENCE or margin <
+    MARGIN_LOW_CONFIDENCE): probably a bird, but the model cannot
+    pin it down -- it may be a species outside the 707, a hard or
+    distant photo, or a non-bird photo that slipped past the gate.
+    The caller must show the ranked top-k with percentages and a
+    clear warning, and must NOT present the top-1 as the answer
+    (no "Top match" tag, no detail card, no "new bird" banner).
+    "confident": the top-1 may be presented as the match, with its
+    percentage shown.
+    """
+    _, classes = _load()
+    logits = _run_logits(image)
+    probs = _softmax(logits)
+    idx = probs.argsort()[::-1][:top_k]
+    top1_prob = float(probs[idx[0]])
+    margin = float(probs[idx[0]] - probs[idx[1]])
+    if top1_prob < MSP_NOT_BIRD:
+        verdict = "not_a_bird"
+    elif top1_prob < MSP_LOW_CONFIDENCE or margin < MARGIN_LOW_CONFIDENCE:
+        verdict = "low_confidence"
+    else:
+        verdict = "confident"
+    results = (
+        []
+        if verdict == "not_a_bird"
+        else [(classes[i], float(probs[i])) for i in idx]
+    )
+    return {
+        "verdict": verdict,
+        "results": results,
+        "top1_prob": top1_prob,
+        "margin": margin,
+        "top1_name": None if verdict == "not_a_bird" else classes[int(idx[0])],
+    }

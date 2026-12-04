@@ -230,29 +230,6 @@ body {
 
     color: white;
 }
-/* =========================
-   HERO SECTION
-========================= */
-
-.hero {
-
-    height: 420px;
-
-    background-image:
-        url("https://images.unsplash.com/photo-1444464666168-49d633b86797");
-
-    background-size: cover;
-
-    background-position: center;
-
-    position: relative;
-
-    display: flex;
-
-    justify-content: center;
-
-    align-items: center;
-}
 
 .hero-overlay {
 
@@ -363,7 +340,7 @@ body {
 
     align-items: center;
 
-    gap: 40px;
+    gap: 24px;
 }
 
 .nav-links {
@@ -399,9 +376,9 @@ body {
 
     justify-content: center;
 
-    width: 36px;
+    width: 30px;
 
-    height: 36px;
+    height: 30px;
 
     border-radius: 50%;
 
@@ -409,7 +386,7 @@ body {
 
     color: #ffffff;
 
-    font-size: 18px;
+    font-size: 15px;
 
     font-weight: 700;
 
@@ -607,7 +584,7 @@ a {
         #054736
     );
 
-    padding: 18px 55px;
+    padding: 10px 40px;
 
     display: flex;
 
@@ -628,16 +605,16 @@ a {
 
     align-items: center;
 
-    gap: 55px;
+    gap: 32px;
 
-    margin-left: 80px;
+    margin-left: 40px;
 }
 
 .nav-links a {
 
     color: white;
 
-    font-size: 20px;
+    font-size: 16px;
 
     font-weight: 500;
 
@@ -1187,14 +1164,14 @@ a {
 
     align-items: center;
 
-    gap: 16px;
+    gap: 12px;
 }
 
 .logo-img {
 
-    width: 70px;
+    width: 44px;
 
-    height: 70px;
+    height: 44px;
 
     border-radius: 50%;
 
@@ -1226,7 +1203,7 @@ a {
 
     color: white;
 
-    font-size: 40px;
+    font-size: 26px;
 
     font-weight: bold;
 
@@ -1237,9 +1214,9 @@ a {
 
     color: #d8f3e6;
 
-    font-size: 15px;
+    font-size: 12px;
 
-    margin-top: 4px;
+    margin-top: 2px;
 
     letter-spacing: 1px;
 }
@@ -3022,7 +2999,7 @@ img {
 
     /* ---- Navbar ---- */
     .navbar {
-        padding: 14px 16px;
+        padding: 10px 14px;
         flex-wrap: wrap;
     }
 
@@ -3032,26 +3009,26 @@ img {
     }
 
     .nav-links {
-        gap: 14px;
+        gap: 12px;
         margin-left: 0;
         flex-wrap: wrap;
     }
 
     .nav-links a {
-        font-size: 16px;
+        font-size: 14px;
     }
 
     .logo-img {
-        width: 44px;
-        height: 44px;
+        width: 36px;
+        height: 36px;
     }
 
     .logo-title {
-        font-size: 24px;
+        font-size: 20px;
     }
 
     .logo-subtitle {
-        font-size: 12px;
+        font-size: 11px;
     }
 
     /* ---- Hero ---- */
@@ -3537,3 +3514,17 @@ img {
         font-size: 20px;
     }
 }
+
+/* =========================
+   IDENTIFY RESULT DELAYS
+========================= */
+/* Stagger for the identify result cards. These classes replace
+   the inline style="--delay: ..." attribute the template
+   used to set, so the enforced Content-Security-Policy can
+   stay strict (no 'unsafe-inline' for styles). The --delay
+   variable is read by .result-card and .conf-fill above. */
+.result-delay-0 { --delay: 0ms; }
+.result-delay-1 { --delay: 100ms; }
+.result-delay-2 { --delay: 200ms; }
+.result-delay-3 { --delay: 300ms; }
+.result-delay-4 { --delay: 400ms; }

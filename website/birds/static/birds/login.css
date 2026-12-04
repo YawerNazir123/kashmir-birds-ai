@@ -1,0 +1,135 @@
+/* Sign-in page styles. Moved out of login.html's inline
+   <style> block (2026-12-04) so the enforced
+   Content-Security-Policy can stay strict -- no
+   'unsafe-inline' for styles. The background image URL
+   is relative: WhiteNoise rewrites it to the hashed
+   static path at collectstatic time. */
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        html, body { height: 100%; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            color: #1f2d22;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            position: relative;
+            overflow-x: hidden;
+        }
+        .login-bg {
+            position: fixed;
+            inset: 0;
+            background:
+                linear-gradient(160deg, rgba(18, 46, 30, 0.55), rgba(10, 28, 20, 0.75)),
+                url("images/hero.jpg") center / cover no-repeat,
+                #0e2a1c;
+            filter: blur(8px) brightness(0.7);
+            transform: scale(1.05);
+            z-index: -1;
+        }
+        .login-card {
+            background: #ffffff;
+            width: 100%;
+            max-width: 440px;
+            border-radius: 18px;
+            padding: 32px 30px;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+        }
+        .login-brand {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        .login-brand h1 {
+            font-size: 1.45rem;
+            color: #14532d;
+            letter-spacing: 0.2px;
+        }
+        .login-brand p {
+            font-size: 0.88rem;
+            color: #6b7c70;
+            margin-top: 6px;
+        }
+        .login-errors {
+            background: #fef2f2;
+            border: 1px solid #fca5a5;
+            color: #991b1b;
+            border-radius: 10px;
+            padding: 12px 14px;
+            font-size: 0.9rem;
+            margin-bottom: 16px;
+        }
+        .login-errors p { margin: 4px 0; }
+        .login-tabs {
+            display: flex;
+            background: #eef3ee;
+            border-radius: 12px;
+            padding: 4px;
+            margin-bottom: 20px;
+        }
+        .login-tabs button {
+            flex: 1;
+            border: none;
+            background: transparent;
+            padding: 10px;
+            font-size: 0.95rem;
+            font-weight: 600;
+            color: #55705c;
+            border-radius: 9px;
+            cursor: pointer;
+        }
+        .login-tabs button.active {
+            background: #ffffff;
+            color: #14532d;
+            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+        }
+        .field { margin-bottom: 14px; }
+        .field label {
+            display: block;
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: #41544a;
+            margin-bottom: 6px;
+        }
+        .field input {
+            width: 100%;
+            padding: 11px 12px;
+            border: 1px solid #cfd8d2;
+            border-radius: 10px;
+            font-size: 0.95rem;
+        }
+        .field input:focus {
+            outline: none;
+            border-color: #14532d;
+            box-shadow: 0 0 0 3px rgba(20, 83, 45, 0.12);
+        }
+        .remember-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.88rem;
+            color: #41544a;
+            margin: 4px 0 16px;
+        }
+        .remember-row input { width: 16px; height: 16px; accent-color: #14532d; }
+        .btn-primary {
+            width: 100%;
+            padding: 13px;
+            background: #16a34a;
+            color: #ffffff;
+            border: none;
+            border-radius: 10px;
+            font-size: 1rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .btn-primary:hover { background: #15803d; }
+        .login-footer {
+            text-align: center;
+            font-size: 0.83rem;
+            color: #8a8f8c;
+            margin-top: 18px;
+        }
+        .login-footer a { color: #14532d; text-decoration: none; }
+        .login-footer a:hover { text-decoration: underline; }
+        .hidden { display: none; }

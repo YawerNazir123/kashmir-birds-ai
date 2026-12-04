@@ -18,6 +18,7 @@ from PIL import Image
 
 from . import identifier
 from .models import Bird, ContactMessage
+from .ratelimit import rate_limit_post
 
 # Model class -> IOC common name, from the cleaned 707-species
 # list. The v2 model predicts 707 species. The model predicts
@@ -323,6 +324,7 @@ def about(request):
 
         'birds/about.html'
     )
+@rate_limit_post(limit=5, period_seconds=3600, scope='contact')
 def contact(request):
 
     context = {
@@ -562,12 +564,74 @@ def bird_detail(request, id):
 # ROBOTS.TXT (public, for search engines)
 # ==========================================
 def robots_txt(request):
-    """Permissive robots.txt: allow all crawlers, point at the sitemap.
+    """robots.txt: search crawlers allowed, AI trainers disallowed.
 
-    This is a plain view (not a static file) so it is served by
-    Django and, like /sitemap.xml, is exempt from the login gate.
+    Googlebot and other search crawlers keep full access (the
+    site lives or dies by Search Console indexing), while
+    AI-training crawlers (GPTBot, ClaudeBot, CCBot, ...) are
+    disallowed. This is a plain view (not a static file) so it
+    is served by Django and, like /sitemap.xml, is exempt from
+    the login gate.
     """
+    # AI-training crawlers are disallowed; ordinary search
+    # crawlers -- Googlebot included -- stay fully allowed, so
+    # indexing is untouched. robots.txt is advisory only: bots
+    # that ignore it are also 403'd by BlockAiScrapersMiddleware.
+    # NOTE: Google-Extended is Google's AI-training crawler and
+    # is NOT Googlebot. Blocking it does not block search
+    # indexing; Googlebot matches the final 'User-agent: *'
+    # rule and keeps full access to /, /robots.txt and the
+    # sitemap. The keep-awake pings (homepage + /robots.txt)
+    # are not crawlers and are unaffected.
     content = (
+        'User-agent: GPTBot\n'
+        'Disallow: /\n'
+        '\n'
+        'User-agent: ChatGPT-User\n'
+        'Disallow: /\n'
+        '\n'
+        'User-agent: OAI-SearchBot\n'
+        'Disallow: /\n'
+        '\n'
+        'User-agent: ClaudeBot\n'
+        'Disallow: /\n'
+        '\n'
+        'User-agent: Claude-Web\n'
+        'Disallow: /\n'
+        '\n'
+        'User-agent: anthropic-ai\n'
+        'Disallow: /\n'
+        '\n'
+        'User-agent: CCBot\n'
+        'Disallow: /\n'
+        '\n'
+        'User-agent: cohere-ai\n'
+        'Disallow: /\n'
+        '\n'
+        'User-agent: Meta-ExternalAgent\n'
+        'Disallow: /\n'
+        '\n'
+        'User-agent: Meta-ExternalFetcher\n'
+        'Disallow: /\n'
+        '\n'
+        'User-agent: Applebot-Extended\n'
+        'Disallow: /\n'
+        '\n'
+        'User-agent: PerplexityBot\n'
+        'Disallow: /\n'
+        '\n'
+        'User-agent: Perplexity-User\n'
+        'Disallow: /\n'
+        '\n'
+        'User-agent: Google-Extended\n'
+        'Disallow: /\n'
+        '\n'
+        'User-agent: Bytespider\n'
+        'Disallow: /\n'
+        '\n'
+        'User-agent: DuckAssistBot\n'
+        'Disallow: /\n'
+        '\n'
         'User-agent: *\n'
         'Allow: /\n'
         '\n'
@@ -579,6 +643,12 @@ def robots_txt(request):
 # ==========================================
 # AI IDENTIFICATION
 # ==========================================
+# 10 uploads per 5 minutes per IP: each POST runs the 200 MB
+# ONNX model on a 512 MB single worker, so an unthrottled
+# flood would starve real visitors (and wake the free tier
+# into a cold-start loop). GETs are not counted: the form
+# page itself stays freely viewable.
+@rate_limit_post(limit=10, period_seconds=300, scope='identify')
 def identify_bird(request):
 
     # Real identification with the trained ConvNeXt-Small model
@@ -597,6 +667,8 @@ def identify_bird(request):
         'top_bird': None,
         'is_new_bird': False,
         'low_confidence': False,
+        'not_a_bird': False,
+        'verdict': None,
     }
 
     if request.method != 'POST':
@@ -660,7 +732,7 @@ def identify_bird(request):
     )
 
     try:
-        predictions = identifier.predict(image, top_k=5)
+        outcome = identifier.classify(image, top_k=5)
     except Exception as exc:  # noqa: BLE001 - show a friendly error
         print(f"identify: inference failed: {exc!r}")
         context['error'] = (
@@ -669,8 +741,27 @@ def identify_bird(request):
         )
         return render(request, 'birds/identify.html', context)
 
+    # The gate runs on the same single forward pass as the ranking
+    # (see identifier.classify). Three outcomes:
+    #   not_a_bird -- the photo does not look like a bird. Say so
+    #       plainly and name NO species: results stays None.
+    #   low_confidence -- probably a bird (or a non-bird that slipped
+    #       past the gate), but the model cannot pin it down; it may
+    #       be a species outside the 707. Show the ranked top 5 with
+    #       percentages and a warning, never a single confident name:
+    #       no "Top match" treatment, no detail card, and never the
+    #       "new bird" banner (a weak top-1 that is not in the field
+    #       guide is exactly how an out-of-database bird would look).
+    #   confident -- the top-1 may be presented as the match, with
+    #       its percentage shown.
+    verdict = outcome['verdict']
+    context['verdict'] = verdict
+    if verdict == 'not_a_bird':
+        context['not_a_bird'] = True
+        return render(request, 'birds/identify.html', context)
+
     results = []
-    for scientific_underscored, confidence in predictions:
+    for scientific_underscored, confidence in outcome['results']:
         # Model classes are "Passer_domesticus"; the database stores
         # "Passer domesticus".
         scientific = scientific_underscored.replace('_', ' ')
@@ -683,14 +774,15 @@ def identify_bird(request):
         })
     context['results'] = results
 
-    # The top prediction drives the detail card / new-bird banner.
+    # The top prediction drives the detail card / new-bird banner,
+    # but only when the gate is confident. A low-confidence top-1
+    # is never presented as the answer.
     top = results[0]
     context['top_result'] = top
     context['top_bird'] = top['bird']
-    context['is_new_bird'] = top['bird'] is None
-    # A top guess under 30% is not a confident identification;
-    # the template says so plainly instead of presenting it
-    # as certain.
-    context['low_confidence'] = top['confidence'] < 0.30
+    context['low_confidence'] = verdict == 'low_confidence'
+    context['is_new_bird'] = (
+        verdict == 'confident' and top['bird'] is None
+    )
 
     return render(request, 'birds/identify.html', context)

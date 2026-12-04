@@ -73,51 +73,7 @@
         </button>
     </form>
 
-    <script>
-    (function () {
-        var input = document.getElementById('identify-photo');
-        var zone = document.getElementById('identify-dropzone');
-        var nameEl = document.getElementById('identify-file-name');
-        var preview = document.getElementById('identify-preview');
-        var previewImg = document.getElementById('identify-preview-img');
-        if (!input) return;
-        function showFile(file) {
-            if (!file) return;
-            nameEl.textContent = file.name;
-            zone.classList.add('has-file');
-            if (file.type && file.type.indexOf('image/') === 0) {
-                var reader = new FileReader();
-                reader.onload = function (e) {
-                    previewImg.src = e.target.result;
-                    preview.hidden = false;
-                };
-                reader.readAsDataURL(file);
-            }
-        }
-        input.addEventListener('change', function () {
-            showFile(input.files && input.files[0]);
-        });
-        ['dragover', 'dragenter'].forEach(function (ev) {
-            zone.addEventListener(ev, function (e) {
-                e.preventDefault();
-                zone.classList.add('drag-over');
-            });
-        });
-        ['dragleave', 'drop'].forEach(function (ev) {
-            zone.addEventListener(ev, function (e) {
-                e.preventDefault();
-                zone.classList.remove('drag-over');
-            });
-        });
-        zone.addEventListener('drop', function (e) {
-            var files = e.dataTransfer && e.dataTransfer.files;
-            if (files && files[0]) {
-                input.files = files;
-                showFile(files[0]);
-            }
-        });
-    })();
-    </script>
+    <script src="{% static 'birds/identify.js' %}" defer></script>
 
     {% endif %}
 
@@ -138,13 +94,40 @@
 
     {% endif %}
 
+    {% if not_a_bird %}
+
+    <div class="identify-alert">
+        <strong>
+            This doesn't look like a bird.
+        </strong>
+        <span>
+            The photo doesn't appear to show a bird, so no species
+            is named here. Please upload a clear photo of a bird --
+            close up, with the whole bird in frame -- and try again.
+        </span>
+    </div>
+
+    {% endif %}
+
     {% if results %}
 
-    <h2 class="identify-results-title">Most likely matches</h2>
+    {% if low_confidence %}
+    <p class="identify-low-confidence">
+        <strong>We're not sure about this one.</strong>
+        The model could not confidently identify the bird in your
+        photo -- it may be a species outside the 707 this site
+        covers, a distant or unclear photo, or not a bird at all.
+        The five guesses below are ranked possibilities with their
+        confidence scores, not an answer. Please compare your photo
+        with the birds on their pages before deciding.
+    </p>
+    {% endif %}
+
+    <h2 class="identify-results-title">{% if low_confidence %}Closest guesses{% else %}Most likely matches{% endif %}</h2>
 
     <div class="identify-results">
         {% for result in results %}
-        <article class="result-card{% if forloop.first %} result-top{% endif %}" style="--delay: {{ forloop.counter0 }}00ms;">
+        <article class="result-card{% if forloop.first %} result-top{% endif %} result-delay-{{ forloop.counter0 }}">
             <span class="result-rank" aria-label="Rank {{ forloop.counter }}">#{{ forloop.counter }}</span>
             <div class="result-body">
                 <div class="result-head">
@@ -157,11 +140,17 @@
                         {{ result.scientific_name }}
                         {% endif %}
                     </h3>
-                    {% if forloop.first %}
+                    {% if forloop.first and not low_confidence %}
                     <span class="result-top-tag">Top match</span>
                     {% endif %}
                 </div>
                 <p class="result-sci"><em>{{ result.scientific_name }}</em></p>
+                <div class="result-confidence">
+                    <div class="conf-bar">
+                        <div class="conf-fill" data-conf="{{ result.confidence_pct }}"></div>
+                    </div>
+                    <span class="conf-pct">{{ result.confidence_pct }}% confident</span>
+                </div>
                 {% if result.bird and result.bird.local_name_kashmiri %}
                 <span class="badge kashmiri-badge">Kashmiri: {{ result.bird.local_name_kashmiri }}</span>
                 {% endif %}
@@ -179,14 +168,7 @@
         {% endfor %}
     </div>
 
-    {% if low_confidence %}
-    <p class="identify-low-confidence">
-        <strong>Low confidence:</strong> the model is not sure about
-        this one, so please compare the photo with the birds below
-        before deciding.
-    </p>
-    {% endif %}
-
+    {% if not low_confidence %}
     {% for result in results %}
     {% if result.bird %}
     <section class="identify-detail-card">
@@ -230,6 +212,7 @@
     </section>
     {% endif %}
     {% endfor %}
+    {% endif %}
 
     {% if is_new_bird %}
     <section class="new-bird-banner">
@@ -250,8 +233,13 @@
     {% endif %}
 
     <p class="identify-footnote">
+        {% if low_confidence %}
+        None of the guesses above is a confident identification.
+        Compare your photo with the birds on their pages before deciding.
+        {% else %}
         If the top match looks wrong, check the other guesses, and
         compare with the photos on the bird's page before deciding.
+        {% endif %}
     </p>
 
     {% endif %}

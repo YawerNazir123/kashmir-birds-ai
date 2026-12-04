@@ -1,11 +1,16 @@
-# Pinned to the Django version the project was generated with
-# (see website/website/settings.py header: Django 6.0.5).
-# Other pins are versions known to exist on PyPI at the time of writing.
-Django==6.0.5
+# Django 6.0.8: security bump from 6.0.5 (2026-12-04).
+# pip-audit found 19 known vulnerabilities in 6.0.5, all fixed
+# in 6.0.8. Stay on the 6.0 line; 6.1.x is a feature release.
+Django==6.0.8
 gunicorn==22.0.0
 whitenoise==6.6.0
 # Bird.image is an ImageField -- Pillow is required.
-Pillow==10.4.0
+# Pillow 13.0.0: security bump from 10.4.0 (2026-12-04).
+# pip-audit found 69 known vulnerabilities in 10.4.0, all fixed
+# in 13.0.0. This matters more than usual here: /identify/
+# parses untrusted user-uploaded images with Pillow, so an
+# image-parsing flaw is directly reachable by any visitor.
+Pillow==13.0.0
 # Bird identification runs in ONNX Runtime (no torch needed on the
 # server). numpy comes in as an onnxruntime dependency and is used
 # by birds/identifier.py for image preprocessing.
