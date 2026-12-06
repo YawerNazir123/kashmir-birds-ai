@@ -340,6 +340,8 @@ body {
 
     align-items: center;
 
+    flex: 1;
+
     gap: 24px;
 }
 
@@ -605,6 +607,12 @@ a {
 
     align-items: center;
 
+    flex: 1;
+
+    justify-content: space-evenly;
+
+    flex-wrap: wrap;
+
     gap: 32px;
 
     margin-left: 40px;
@@ -614,7 +622,7 @@ a {
 
     color: white;
 
-    font-size: 16px;
+    font-size: 18px;
 
     font-weight: 500;
 
